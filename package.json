@@ -1,0 +1,13 @@
+{
+  "name": "nawah-erp-network",
+  "version": "2.0.0",
+  "description": "نظام نواة ERP الشبكي بقاعدة بيانات SQLite لتشغيل عدة أجهزة معاً",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.1",
+    "sqlite3": "^5.1.7"
+  }
+}

@@ -1,0 +1,2294 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نواة ERP | نظام تخطيط الموارد والشراكات الاستراتيجية</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <!-- Add Partnership / Supplier Modal -->
+  <div id="partnerModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-indigo-50/60">
+        <h3 class="font-extrabold text-slate-900">إضافة شراكة استراتيجية أو مورد جديد</h3>
+        <button onclick="closeModal('partnerModal')" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-5 space-y-5">
+        <form onsubmit="submitNewSupplier(event)" class="space-y-3 pb-4 border-b border-slate-200">
+          <h4 class="font-extrabold text-xs text-blue-700">إضافة مورد جديد للمشتريات</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="newSupName" type="text" required placeholder="اسم المورد" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <input id="newSupPhone" type="text" required placeholder="رقم الهاتف" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <input id="newSupCat" type="text" required placeholder="التخصص" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+          </div>
+          <button type="submit" class="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">حفظ المورد</button>
+        </form>
+        <form onsubmit="submitNewPartnership(event)" class="space-y-3">
+          <h4 class="font-extrabold text-xs text-indigo-700">إضافة شراكة استراتيجية جديدة</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="newPartName" type="text" required placeholder="اسم الشراكة (مثال: شراكة الصعيد)" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+            <input id="newPartShare" type="text" required placeholder="نسبة الشراكة (مثال: 70% / 30%)" class="rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+          </div>
+          <button type="submit" class="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">إضافة الشراكة للنظام</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+              900: '#064e3b',
+            },
+            slatex: {
+              850: '#151e2e',
+              900: '#0f172a',
+              950: '#090d16',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Cairo', 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    .num-ltr {
+      font-family: 'Inter', 'Cairo', sans-serif;
+      direction: ltr;
+      display: inline-block;
+    }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .sidebar-item.active {
+      background: linear-gradient(90deg, rgba(16,185,129,0.18) 0%, rgba(16,185,129,0.04) 100%);
+      border-right: 3px solid #10b981;
+      color: #34d399;
+    }
+    @keyframes pulse-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .live-dot { animation: pulse-soft 2s infinite; }
+    @media print {
+      aside, header, #toastContainer, .no-print { display: none !important; }
+      body { background: #fff !important; }
+      main { padding: 0 !important; max-width: 100% !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebarBackdrop" class="fixed inset-0 bg-slate-900/60 z-40 hidden lg:hidden" onclick="toggleSidebar(false)"></div>
+
+  <!-- Sidebar -->
+  <aside id="sidebar" class="fixed lg:sticky top-0 right-0 z-50 h-screen w-72 bg-slatex-900 text-slate-200 flex flex-col transition-transform duration-300 translate-x-full lg:translate-x-0 shrink-0 border-l border-slate-800">
+    <!-- Brand -->
+    <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-lg shadow-emerald-900/40">
+          <i data-lucide="layers" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold text-white tracking-tight leading-none">نواة <span class="text-emerald-400">ERP</span></h1>
+          <p class="text-[11px] text-slate-400 mt-1">منظومة الإدارة والشراكات</p>
+        </div>
+      </div>
+      <button onclick="toggleSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="إغلاق القائمة">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="flex-1 overflow-y-auto custom-scroll py-4 px-3 space-y-1" id="mainNav">
+      <button data-view="dashboard" class="sidebar-item active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold transition hover:bg-slate-800/70">
+        <i data-lucide="activity" class="w-4 h-4 shrink-0"></i>
+        <span>لوحة الحركات التفاعلية</span>
+        <span class="mr-auto text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full" id="navMovementsCount">0</span>
+      </button>
+
+      <button data-view="owner_messages" class="sidebar-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold transition hover:bg-slate-800/70">
+        <i data-lucide="megaphone" class="w-4 h-4 shrink-0"></i>
+        <span>رسائل صاحب الشركة</span>
+        <span class="mr-auto text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full" id="navMsgCount">0</span>
+      </button>
+
+      <button data-view="departments" class="sidebar-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold transition hover:bg-slate-800/70">
+        <i data-lucide="building-2" class="w-4 h-4 shrink-0"></i>
+        <span>قسم الأقسام</span>
+      </button>
+
+      <div class="pt-3 pb-1 px-3 text-[11px] font-bold text-slate-500 uppercase">العمليات التجارية والمخزون</div>
+
+      <button data-view="inventory" class="sidebar-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold transition hover:bg-slate-800/70">
+        <i data-lucide="boxes" class="w-4 h-4 shrink-0"></i>
+        <span>المخزون والمستودعات</span>
+      </button>
+
+      <button data-view="sales" class="sidebar-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold transition hover:bg-slate-800/70">
+        <i data-lucide="trending-up" class="w-4 h-4 shrink-0"></i>
+        <span>المبيعات والفواتير</span>
+      </button>
+
+      <button data-view="purchases" class="sidebar-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold transition hover:bg-slate-800/70">
+        <i data-lucide="shopping-cart" class="w-4 h-4 shrink-0"></i>
+        <span>المشتريات والموردين</span>
+      </button>
+
+      <button data-view="stocktaking" class="sidebar-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold transition hover:bg-slate-800/70">
+        <i data-lucide="clipboard-check" class="w-4 h-4 shrink-0"></i>
+        <span>الجرد (شهري / نصف / سنوي)</span>
+      </button>
+
+      <div class="pt-3 pb-1 px-3 text-[11px] font-bold text-slate-500 uppercase">المالية والموارد البشرية</div>
+
+      <button data-view="accounting" class="sidebar-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold transition hover:bg-slate-800/70">
+        <i data-lucide="landmark" class="w-4 h-4 shrink-0"></i>
+        <span>الحسابات والشراكات</span>
+      </button>
+
+      <button data-view="hr" class="sidebar-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold transition hover:bg-slate-800/70">
+        <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+        <span>شؤون العاملين</span>
+      </button>
+    </nav>
+
+    <!-- Bottom Controls -->
+    <div class="p-4 border-t border-slate-800 space-y-2">
+      <div class="bg-slate-800/60 rounded-xl p-3">
+        <div class="flex items-center justify-between text-xs text-slate-300 mb-1.5">
+          <span class="font-semibold">حالة الربط الموحد</span>
+          <span class="flex items-center gap-1 text-emerald-400 font-bold">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span> متصل
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-400 leading-relaxed">المخزون، المبيعات، المشتريات، الجرد، الرواتب والحسابات مربوطة لحظياً.</p>
+      </div>
+            <div class="grid grid-cols-2 gap-1.5">
+        <button onclick="exportBackupJSON()" class="flex items-center justify-center gap-1 py-2 px-2 rounded-lg text-[11px] font-bold bg-emerald-600/20 text-emerald-300 hover:bg-emerald-600/30 transition">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>نسخة احتياطية</span>
+        </button>
+        <label class="flex items-center justify-center gap-1 py-2 px-2 rounded-lg text-[11px] font-bold bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 transition cursor-pointer">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+          <span>استيراد بيانات</span>
+          <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden" />
+        </label>
+      </div>
+      <button onclick="window.print()" class="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700 transition">
+        <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+        <span>طباعة التقرير الحالي</span>
+      </button>
+      <button onclick="resetAllData()" class="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 transition">
+        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+        <span>إعادة ضبط البيانات الافتراضية</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Top Bar -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200 px-4 lg:px-6 py-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200" aria-label="فتح القائمة">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div>
+            <h2 id="pageTitle" class="text-base lg:text-lg font-extrabold text-slate-900">لوحة الحركات التفاعلية</h2>
+            <p id="pageSubtitle" class="text-xs text-slate-500 hidden sm:block">متابعة حية لكل حركة مالية ومخزنية وإدارية عبر المجموعة</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Strategic Partnership / Entity Switcher -->
+          <div class="flex items-center gap-2 bg-slate-100 rounded-xl px-3 py-1.5 border border-slate-200">
+            <i data-lucide="network" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+            <select id="entityFilter" onchange="onEntityChange(this.value)" class="bg-transparent text-xs sm:text-sm font-bold text-slate-800 focus:outline-none cursor-pointer max-w-[190px] sm:max-w-xs">
+              <option value="all">جميع الكيانات (المجموعة الموحدة)</option>
+              <option value="main">الشركة الأم - النيل للتجارة</option>
+              <option value="delta">شراكة الدلتا الصناعية (60/40)</option>
+              <option value="port">شراكة الميناء الذكي (50/50)</option>
+            </select>
+          </div>
+
+                    <!-- Export CSV -->
+          <button onclick="exportCurrentViewCSV()" class="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-bold transition" title="تصدير إلى Excel">
+            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-700"></i>
+            <span class="hidden md:inline">تصدير Excel</span>
+          </button>
+          <!-- Add Supplier / Partner -->
+          <button onclick="openModal('partnerModal')" class="flex items-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 px-3 py-1.5 rounded-xl text-xs font-bold transition">
+            <i data-lucide="handshake" class="w-3.5 h-3.5"></i>
+            <span class="hidden md:inline">+ شراكة / مورد</span>
+          </button>
+          <!-- Quick Owner Message Button -->
+          <button onclick="navigateTo('owner_messages')" class="flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 px-3 py-1.5 rounded-xl text-xs font-bold transition">
+            <i data-lucide="pen-square" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">رسالة من المالك</span>
+          </button>
+
+          <!-- Quick New Sale Button -->
+          <button onclick="openModal('saleModal')" class="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold shadow-sm transition">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>حركة بيع سريعة</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Dynamic View Container -->
+    <main id="appContainer" class="flex-1 p-4 lg:p-6 space-y-6 max-w-[1600px] w-full mx-auto">
+      <!-- Rendered dynamically by JS -->
+    </main>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 left-5 z-[100] flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- New Sale Modal -->
+  <div id="saleModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-emerald-50/60">
+        <h3 class="font-extrabold text-slate-900 flex items-center gap-2">
+          <i data-lucide="trending-up" class="w-5 h-5 text-emerald-600"></i>
+          تسجيل فاتورة مبيعات جديدة
+        </h3>
+        <button onclick="closeModal('saleModal')" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitSale(event)" class="p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">اسم العميل</label>
+            <input id="saleCustomer" type="text" required placeholder="مثال: شركة الرواد للمقاولات" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الكيان / الشراكة</label>
+            <select id="saleEntity" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+              <option value="main">الشركة الأم - النيل للتجارة</option>
+              <option value="delta">شراكة الدلتا الصناعية</option>
+              <option value="port">شراكة الميناء الذكي</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الصنف من المخزون</label>
+            <select id="saleProductId" onchange="updateSalePricePreview()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الكمية</label>
+            <input id="saleQty" type="number" min="1" value="1" oninput="updateSalePricePreview()" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+          </div>
+        </div>
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 flex items-center justify-between text-sm">
+          <span class="text-slate-600 font-semibold">الإجمالي المتوقع (يُخصم من المخزون ويُرحّل للحسابات):</span>
+          <span id="saleTotalPreview" class="font-extrabold text-emerald-700 text-base">0 ج.م</span>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('saleModal')" class="px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100">إلغاء</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow">اعتماد الفاتورة</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- New Purchase Modal -->
+  <div id="purchaseModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-blue-50/60">
+        <h3 class="font-extrabold text-slate-900 flex items-center gap-2">
+          <i data-lucide="shopping-cart" class="w-5 h-5 text-blue-600"></i>
+          تسجيل أمر شراء وتوريد مخزني
+        </h3>
+        <button onclick="closeModal('purchaseModal')" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitPurchase(event)" class="p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">المورد</label>
+            <select id="purchaseSupplier" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الكيان / الشراكة</label>
+            <select id="purchaseEntity" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+              <option value="main">الشركة الأم - النيل للتجارة</option>
+              <option value="delta">شراكة الدلتا الصناعية</option>
+              <option value="port">شراكة الميناء الذكي</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الصنف المراد توريده</label>
+            <select id="purchaseProductId" onchange="updatePurchasePreview()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الكمية المشتراة</label>
+            <input id="purchaseQty" type="number" min="1" value="10" oninput="updatePurchasePreview()" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+          </div>
+        </div>
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 flex items-center justify-between text-sm">
+          <span class="text-slate-600 font-semibold">تكلفة التوريد (تُضاف للمخزون وتُقيد كمصروف/مورد):</span>
+          <span id="purchaseTotalPreview" class="font-extrabold text-blue-700 text-base">0 ج.م</span>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('purchaseModal')" class="px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100">إلغاء</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow">تأكيد التوريد</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Product Modal -->
+  <div id="productModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="font-extrabold text-slate-900">إضافة صنف مخزني جديد</h3>
+        <button onclick="closeModal('productModal')" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitProduct(event)" class="p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">اسم الصنف</label>
+            <input id="prodName" type="text" required placeholder="مثال: وحدة تحكم PLC" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">كود الصنف (SKU)</label>
+            <input id="prodSku" type="text" required placeholder="SKU-905" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">التصنيف</label>
+            <input id="prodCat" type="text" required placeholder="معدات / لوجستيات" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الكيان / المستودع</label>
+            <select id="prodEntity" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+              <option value="main">الشركة الأم - النيل</option>
+              <option value="delta">شراكة الدلتا</option>
+              <option value="port">شراكة الميناء الذكي</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الكمية الافتتاحية</label>
+            <input id="prodQty" type="number" min="0" value="25" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">حد إعادة الطلب</label>
+            <input id="prodReorder" type="number" min="1" value="10" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">سعر التكلفة (ج.م)</label>
+            <input id="prodCost" type="number" min="1" value="500" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">سعر البيع (ج.م)</label>
+            <input id="prodPrice" type="number" min="1" value="750" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('productModal')" class="px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100">إلغاء</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white">حفظ الصنف</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Employee Modal -->
+  <div id="employeeModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="font-extrabold text-slate-900">إضافة موظف جديد</h3>
+        <button onclick="closeModal('employeeModal')" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitEmployee(event)" class="p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الاسم الكامل</label>
+            <input id="empName" type="text" required placeholder="مثال: م. سلمى عبد الرحمن" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">المسمى الوظيفي</label>
+            <input id="empRole" type="text" required placeholder="محاسب تكاليف" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">القسم</label>
+            <select id="empDept" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الكيان / الشراكة</label>
+            <select id="empEntity" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+              <option value="main">الشركة الأم - النيل</option>
+              <option value="delta">شراكة الدلتا</option>
+              <option value="port">شراكة الميناء الذكي</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1">الراتب الشهري الإجمالي (ج.م)</label>
+            <input id="empSalary" type="number" min="1000" value="12000" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('employeeModal')" class="px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100">إلغاء</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white">تعيين الموظف</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // ==================== STATE & INITIAL DATA ====================
+    const STORAGE_KEY = 'nawah_erp_state_v1';
+
+    const ENTITIES = {
+      all: { name: 'جميع الكيانات (المجموعة الموحدة)', share: '100%' },
+      main: { name: 'الشركة الأم - النيل للتجارة', share: 'ملكية 100%' },
+      delta: { name: 'شراكة الدلتا الصناعية', share: '60% الشركة الأم / 40% شريك الدلتا' },
+      port: { name: 'شراكة الميناء الذكي', share: '50% الشركة الأم / 50% شريك الميناء' }
+    };
+
+    const DEFAULT_STATE = {
+      currentView: 'dashboard',
+      selectedEntity: 'all',
+      selectedDeptId: 'exec',
+      stocktakeTab: 'monthly', // monthly | semiannual | annual
+      messagePortalRole: 'owner', // owner | employee | supplier
+      movementFilter: 'all',
+      movementSearch: '',
+      inventorySearch: '',
+
+      departments: [
+        { id: 'exec', name: 'الإدارة العليا والشراكات', manager: 'أ. طارق محسن', budget: 450000, icon: 'crown', color: 'amber', desc: 'صياغة الاستراتيجية، إدارة عقود الشراكات، ومتابعة الأداء العام.', tasks: [
+          { id: 't1', text: 'اعتماد ميزانية التوسع للشراكة الصناعية Q1', done: true },
+          { id: 't2', text: 'مراجعة تقرير الجرد نصف السنوي', done: false }
+        ]},
+        { id: 'sales', name: 'إدارة المبيعات والتسويق', manager: 'أ. كريم النجار', budget: 220000, icon: 'trending-up', color: 'emerald', desc: 'إدارة العقود، فواتير العملاء، وتحقيق مستهدفات الإيرادات.', tasks: [
+          { id: 't3', text: 'توقيع عقد توريد مع مجموعة الدلتا اللوجستية', done: false },
+          { id: 't4', text: 'متابعة تحصيل فواتير الشهر الجاري', done: true }
+        ]},
+        { id: 'purchases', name: 'إدارة المشتريات والموردين', manager: 'م. هبة الشريف', budget: 310000, icon: 'shopping-cart', color: 'blue', desc: 'التعاقد مع الموردين، أوامر الشراء، ومراقبة جودة التوريدات.', tasks: [
+          { id: 't5', text: 'تقييم عروض أسعار الموردين للربع القادم', done: false }
+        ]},
+        { id: 'inventory', name: 'إدارة المخازن والجرد', manager: 'أ. محمود سلامة', budget: 180000, icon: 'boxes', color: 'indigo', desc: 'تنظيم المستودعات، مراقبة حدود الطلب، وتنفيذ الجرد الدوري.', tasks: [
+          { id: 't6', text: 'تجهيز قوائم الجرد الشهري لمستودع الميناء', done: false }
+        ]},
+        { id: 'accounting', name: 'الإدارة المالية والحسابات', manager: 'أ. نادية فؤاد', budget: 195000, icon: 'landmark', color: 'teal', desc: 'إمساك الدفاتر، القيود اليومية، تسوية أرباح الشركاء والضرائب.', tasks: [
+          { id: 't7', text: 'إقفال قيود المشتريات ومطابقة الخزينة', done: true }
+        ]},
+        { id: 'hr', name: 'إدارة شؤون العاملين', manager: 'أ. ياسمين عادل', budget: 140000, icon: 'users', color: 'rose', desc: 'التوظيف، الحضور والانصراف، كشوف الرواتب، وتقييم الأداء.', tasks: [
+          { id: 't8', text: 'مراجعة كشف رواتب الشهر وترحيله للحسابات', done: false }
+        ]},
+        { id: 'ops', name: 'العمليات واللوجستيات', manager: 'م. شريف الدسوقي', budget: 275000, icon: 'truck', color: 'purple', desc: 'حركة النقل، التخليص، وجدولة الشحنات بين فروع الشراكة.', tasks: [
+          { id: 't9', text: 'جدولة شحنات حاويات ميناء دمياط', done: true }
+        ]}
+      ],
+
+      inventory: [
+        { id: 'P1', sku: 'SKU-101', name: 'وحدة طاقة شمسية صناعية 5KW', category: 'طاقة ومعدات', entity: 'delta', qty: 42, reorder: 15, cost: 18500, price: 24000 },
+        { id: 'P2', sku: 'SKU-102', name: 'جهاز تتبع حاويات GPS الذكي', category: 'لوجستيات', entity: 'port', qty: 85, reorder: 20, cost: 2200, price: 3400 },
+        { id: 'P3', sku: 'SKU-103', name: 'رافعة هيدروليكية متنقلة 3 طن', category: 'معدات ثقيلة', entity: 'main', qty: 11, reorder: 8, cost: 45000, price: 58000 },
+        { id: 'P4', sku: 'SKU-104', name: 'حساس حرارة ورطوبة للمخازن', category: 'أجهزة قياس', entity: 'port', qty: 9, reorder: 12, cost: 1100, price: 1850 },
+        { id: 'P5', sku: 'SKU-105', name: 'لوحة تحكم كهربائية ذكية', category: 'طاقة ومعدات', entity: 'delta', qty: 26, reorder: 10, cost: 9200, price: 13500 },
+        { id: 'P6', sku: 'SKU-106', name: 'منصة تحميل خشبية معالجة (100 قطعة)', category: 'مستلزمات تخزين', entity: 'main', qty: 60, reorder: 20, cost: 4800, price: 6900 }
+      ],
+
+      suppliers: [
+        { id: 'S1', name: 'الشركة الهندسية للتوريدات', phone: '0100-452-8891', category: 'معدات ثقيلة وطاقة', balance: 145000 },
+        { id: 'S2', name: 'تكنو بورت للأنظمة الذكية', phone: '0112-904-3312', category: 'أجهزة تتبع وحساسات', balance: 62000 },
+        { id: 'S3', name: 'مصانع الدلتا للأخشاب والتغليف', phone: '0122-771-5409', category: 'مستلزمات تخزين', balance: 38000 }
+      ],
+
+      sales: [
+        { id: 'INV-2026-01', date: '2026-12-08', customer: 'شركة قناة السويس للخدمات', entity: 'port', productId: 'P2', productName: 'جهاز تتبع حاويات GPS الذكي', qty: 15, total: 51000 },
+        { id: 'INV-2026-02', date: '2026-12-09', customer: 'مصنع العاشر للأغذية', entity: 'delta', productId: 'P1', productName: 'وحدة طاقة شمسية صناعية 5KW', qty: 4, total: 96000 },
+        { id: 'INV-2026-03', date: '2026-12-10', customer: 'مجموعة المدار اللوجستية', entity: 'main', productId: 'P3', productName: 'رافعة هيدروليكية متنقلة 3 طن', qty: 2, total: 116000 }
+      ],
+
+      purchases: [
+        { id: 'PO-2026-01', date: '2026-12-06', supplierId: 'S1', supplierName: 'الشركة الهندسية للتوريدات', entity: 'delta', productId: 'P1', productName: 'وحدة طاقة شمسية صناعية 5KW', qty: 10, total: 185000 },
+        { id: 'PO-2026-02', date: '2026-12-09', supplierId: 'S2', supplierName: 'تكنو بورت للأنظمة الذكية', entity: 'port', productId: 'P2', productName: 'جهاز تتبع حاويات GPS الذكي', qty: 30, total: 66000 }
+      ],
+
+      employees: [
+        { id: 'E1', name: 'طارق محسن', role: 'المدير التنفيذي والشريك الإداري', deptId: 'exec', entity: 'main', salary: 38000, status: 'حاضر' },
+        { id: 'E2', name: 'كريم النجار', role: 'مدير المبيعات الإقليمي', deptId: 'sales', entity: 'main', salary: 22000, status: 'حاضر' },
+        { id: 'E3', name: 'هبة الشريف', role: 'مديرة المشتريات والتعاقدات', deptId: 'purchases', entity: 'delta', salary: 21000, status: 'حاضر' },
+        { id: 'E4', name: 'محمود سلامة', role: 'أمين مخازن ومسؤول جرد', deptId: 'inventory', entity: 'port', salary: 14500, status: 'حاضر' },
+        { id: 'E5', name: 'نادية فؤاد', role: 'رئيسة الحسابات المالية', deptId: 'accounting', entity: 'main', salary: 24000, status: 'إجازة' },
+        { id: 'E6', name: 'ياسمين عادل', role: 'أخصائية شؤون العاملين', deptId: 'hr', entity: 'main', salary: 15500, status: 'حاضر' },
+        { id: 'E7', name: 'شريف الدسوقي', role: 'مهندس عمليات ولوجستيات', deptId: 'ops', entity: 'port', salary: 19500, status: 'حاضر' }
+      ],
+
+      accountingEntries: [
+        { id: 'JE-101', date: '2026-12-08', desc: 'إيراد مبيعات فاتورة INV-2026-01', type: 'إيراد', entity: 'port', amount: 51000, source: 'المبيعات' },
+        { id: 'JE-102', date: '2026-12-09', desc: 'إيراد مبيعات فاتورة INV-2026-02', type: 'إيراد', entity: 'delta', amount: 96000, source: 'المبيعات' },
+        { id: 'JE-103', date: '2026-12-09', desc: 'توريد بضاعة PO-2026-02', type: 'مصروف', entity: 'port', amount: 66000, source: 'المشتريات' },
+        { id: 'JE-104', date: '2026-12-10', desc: 'إيراد مبيعات فاتورة INV-2026-03', type: 'إيراد', entity: 'main', amount: 116000, source: 'المبيعات' }
+      ],
+
+      stocktakes: [
+        { id: 'ST-2026-11', date: '2026-11-30', type: 'monthly', label: 'جرد شهري - نوفمبر 2026', entity: 'all', itemsCount: 6, netVarianceValue: -2200, status: 'معتمد' },
+        { id: 'ST-2026-H1', date: '2026-06-30', type: 'semiannual', label: 'جرد نصف سنوي - النصف الأول 2026', entity: 'all', itemsCount: 6, netVarianceValue: 4800, status: 'معتمد' }
+      ],
+
+      ownerMessages: [
+        {
+          id: 'MSG-1',
+          date: '2026-12-11 08:30',
+          title: 'توجيه إداري: الاستعداد للجرد السنوي وإغلاق السنة المالية',
+          body: 'السادة مديرو الأقسام والموظفون، يرجى مراجعة أرصدة المستودعات ومطابقة كافة فواتير المبيعات والمشتريات قبل يوم 25 ديسمبر تمهيداً للجرد السنوي الشامل وتوزيع أرباح الشراكات الاستراتيجية.',
+          audience: 'employees', // employees | suppliers | all
+          priority: 'عاجل',
+          entity: 'all',
+          reads: 18
+        },
+        {
+          id: 'MSG-2',
+          date: '2026-12-10 14:15',
+          title: 'إشعار هام للموردين: تحديث مواعيد تسليم المستودعات وجدول السداد',
+          body: 'السادة شركاؤنا الموردون، نود إحاطتكم بأن استلام الشحنات في مستودعات شراكة الميناء الذكي والدلتا مستمر يومياً من 8 صباحاً حتى 4 عصراً، وسيتم سداد الدفعات المستحقة كل يوم خميس عبر النظام المالي.',
+          audience: 'suppliers',
+          priority: 'تعميم',
+          entity: 'all',
+          reads: 9
+        },
+        {
+          id: 'MSG-3',
+          date: '2026-12-09 11:00',
+          title: 'توسيع الشراكة الاستراتيجية مع مجموعة الميناء الذكي',
+          body: 'يسعدني إبلاغ جميع الموظفين والموردين بإطلاق خط التوريد اللوجستي الجديد ضمن شراكة الميناء الذكي، مع تخصيص مساحة عمل مستقلة للقسم لمتابعة الطلبات.',
+          audience: 'all',
+          priority: 'توجيه إداري',
+          entity: 'port',
+          reads: 27
+        }
+      ],
+
+      movements: [
+        { id: 'MV-1006', time: '2026-12-11 08:30', module: 'messages', deptId: 'exec', entity: 'all', title: 'رسالة من صاحب الشركة للموظفين', details: 'توجيه إداري: الاستعداد للجرد السنوي وإغلاق السنة المالية', amount: null, user: 'صاحب الشركة' },
+        { id: 'MV-1005', time: '2026-12-10 16:40', module: 'sales', deptId: 'sales', entity: 'main', title: 'فاتورة مبيعات #INV-2026-03', details: 'بيع 2 رافعة هيدروليكية إلى مجموعة المدار اللوجستية (خصم مخزني + قيد إيراد)', amount: 116000, user: 'كريم النجار' },
+        { id: 'MV-1004', time: '2026-12-10 14:15', module: 'messages', deptId: 'exec', entity: 'all', title: 'رسالة من صاحب الشركة للموردين', details: 'تحديث مواعيد تسليم المستودعات وجدول السداد', amount: null, user: 'صاحب الشركة' },
+        { id: 'MV-1003', time: '2026-12-09 15:20', module: 'purchases', deptId: 'purchases', entity: 'port', title: 'أمر شراء وتوريد #PO-2026-02', details: 'توريد 30 جهاز تتبع GPS من تكنو بورت (إضافة مخزنية + قيد مصروف)', amount: -66000, user: 'هبة الشريف' },
+        { id: 'MV-1002', time: '2026-12-09 12:10', module: 'sales', deptId: 'sales', entity: 'delta', title: 'فاتورة مبيعات #INV-2026-02', details: 'بيع 4 وحدات طاقة شمسية إلى مصنع العاشر للأغذية', amount: 96000, user: 'كريم النجار' },
+        { id: 'MV-1001', time: '2026-12-08 10:05', module: 'sales', deptId: 'sales', entity: 'port', title: 'فاتورة مبيعات #INV-2026-01', details: 'بيع 15 جهاز تتبع حاويات إلى شركة قناة السويس للخدمات', amount: 51000, user: 'كريم النجار' }
+      ]
+    };
+
+    let state = loadState();
+    let chartInstances = {};
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          return JSON.parse(saved);
+        }
+      } catch (e) { /* sandbox storage fallback */ }
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) { /* ignore */ }
+    }
+
+    function resetAllData() {
+      state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      saveState();
+      showToast('تمت استعادة البيانات الافتراضية بنجاح', 'info');
+      renderApp();
+    }
+
+    // ==================== HELPERS ====================
+    function fmtMoney(n) {
+      return Number(n || 0).toLocaleString('en-US') + ' ج.م';
+    }
+
+    function nowStamp() {
+      const d = new Date();
+      const pad = (x) => String(x).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function todayDate() {
+      return nowStamp().split(' ')[0];
+    }
+
+    function filterByEntity(arr) {
+      if (state.selectedEntity === 'all') return arr;
+      return arr.filter(item => item.entity === state.selectedEntity || item.entity === 'all');
+    }
+
+    function addMovement({ module, deptId, entity, title, details, amount = null, user = 'النظام الموحد' }) {
+      const id = 'MV-' + Math.floor(1000 + Math.random() * 9000);
+      state.movements.unshift({
+        id,
+        time: nowStamp(),
+        module,
+        deptId,
+        entity,
+        title,
+        details,
+        amount,
+        user
+      });
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-emerald-700 text-white border-emerald-500',
+        error: 'bg-rose-700 text-white border-rose-500',
+        info: 'bg-slate-800 text-white border-slate-600',
+        warning: 'bg-amber-600 text-white border-amber-400'
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-bold flex items-center gap-2 transition-all duration-300 ${colors[type] || colors.info}`;
+      el.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i><span>${msg}</span>`;
+      container.appendChild(el);
+      if (window.lucide) lucide.createIcons();
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function toggleSidebar(open) {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      if (open) {
+        sidebar.classList.remove('translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    function navigateTo(view) {
+      state.currentView = view;
+      saveState();
+      toggleSidebar(false);
+      renderApp();
+    }
+
+    function onEntityChange(val) {
+      state.selectedEntity = val;
+      saveState();
+      renderApp();
+    }
+
+    function openModal(id) {
+      if (id === 'saleModal') populateSaleModal();
+      if (id === 'purchaseModal') populatePurchaseModal();
+      if (id === 'employeeModal') populateEmployeeModal();
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    // ==================== MODAL POPULATORS & ACTIONS ====================
+    function populateSaleModal() {
+      const sel = document.getElementById('saleProductId');
+      sel.innerHTML = state.inventory.map(p =>
+        `<option value="${p.id}">${p.name} (متاح: ${p.qty}) - ${fmtMoney(p.price)}</option>`
+      ).join('');
+      updateSalePricePreview();
+    }
+
+    function updateSalePricePreview() {
+      const pid = document.getElementById('saleProductId').value;
+      const qty = Number(document.getElementById('saleQty').value || 0);
+      const prod = state.inventory.find(p => p.id === pid);
+      const total = prod ? prod.price * qty : 0;
+      document.getElementById('saleTotalPreview').textContent = fmtMoney(total);
+    }
+
+    function submitSale(e) {
+      e.preventDefault();
+      const customer = document.getElementById('saleCustomer').value.trim();
+      const entity = document.getElementById('saleEntity').value;
+      const pid = document.getElementById('saleProductId').value;
+      const qty = Number(document.getElementById('saleQty').value);
+      const prod = state.inventory.find(p => p.id === pid);
+
+      if (!prod) return;
+      if (qty > prod.qty) {
+        showToast(`الكمية المطلوبة (${qty}) أكبر من المتاح بالمخزون (${prod.qty})!`, 'error');
+        return;
+      }
+
+      const total = prod.price * qty;
+      prod.qty -= qty;
+
+      const invId = 'INV-2026-' + String(state.sales.length + 1).padStart(2, '0');
+      state.sales.unshift({
+        id: invId,
+        date: todayDate(),
+        customer,
+        entity,
+        productId: prod.id,
+        productName: prod.name,
+        qty,
+        total
+      });
+
+      state.accountingEntries.unshift({
+        id: 'JE-' + Math.floor(200 + Math.random() * 800),
+        date: todayDate(),
+        desc: `إيراد مبيعات فاتورة ${invId} - ${customer}`,
+        type: 'إيراد',
+        entity,
+        amount: total,
+        source: 'المبيعات'
+      });
+
+      addMovement({
+        module: 'sales',
+        deptId: 'sales',
+        entity,
+        title: `فاتورة مبيعات #${invId}`,
+        details: `بيع ${qty} × ${prod.name} إلى ${customer} (تم خصم المخزون وترحيل القيد المالي)`,
+        amount: total,
+        user: 'إدارة المبيعات'
+      });
+
+      saveState();
+      closeModal('saleModal');
+      e.target.reset();
+      showToast(`تم اعتماد الفاتورة ${invId} وخصم المخزون وترحيل الإيراد بنجاح`);
+      renderApp();
+    }
+
+    function populatePurchaseModal() {
+      document.getElementById('purchaseSupplier').innerHTML = state.suppliers.map(s =>
+        `<option value="${s.id}">${s.name}</option>`
+      ).join('');
+      document.getElementById('purchaseProductId').innerHTML = state.inventory.map(p =>
+        `<option value="${p.id}">${p.name} (تكلفة: ${fmtMoney(p.cost)})</option>`
+      ).join('');
+      updatePurchasePreview();
+    }
+
+    function updatePurchasePreview() {
+      const pid = document.getElementById('purchaseProductId').value;
+      const qty = Number(document.getElementById('purchaseQty').value || 0);
+      const prod = state.inventory.find(p => p.id === pid);
+      const total = prod ? prod.cost * qty : 0;
+      document.getElementById('purchaseTotalPreview').textContent = fmtMoney(total);
+    }
+
+    function submitPurchase(e) {
+      e.preventDefault();
+      const supId = document.getElementById('purchaseSupplier').value;
+      const entity = document.getElementById('purchaseEntity').value;
+      const pid = document.getElementById('purchaseProductId').value;
+      const qty = Number(document.getElementById('purchaseQty').value);
+      const sup = state.suppliers.find(s => s.id === supId);
+      const prod = state.inventory.find(p => p.id === pid);
+      if (!sup || !prod) return;
+
+      const total = prod.cost * qty;
+      prod.qty += qty;
+      sup.balance += total;
+
+      const poId = 'PO-2026-' + String(state.purchases.length + 1).padStart(2, '0');
+      state.purchases.unshift({
+        id: poId,
+        date: todayDate(),
+        supplierId: sup.id,
+        supplierName: sup.name,
+        entity,
+        productId: prod.id,
+        productName: prod.name,
+        qty,
+        total
+      });
+
+      state.accountingEntries.unshift({
+        id: 'JE-' + Math.floor(200 + Math.random() * 800),
+        date: todayDate(),
+        desc: `أمر شراء وتوريد ${poId} - ${sup.name}`,
+        type: 'مصروف',
+        entity,
+        amount: total,
+        source: 'المشتريات'
+      });
+
+      addMovement({
+        module: 'purchases',
+        deptId: 'purchases',
+        entity,
+        title: `أمر شراء وتوريد #${poId}`,
+        details: `توريد ${qty} × ${prod.name} من ${sup.name} (تمت إضافة الرصيد للمخزون والقيد للحسابات)`,
+        amount: -total,
+        user: 'إدارة المشتريات'
+      });
+
+      saveState();
+      closeModal('purchaseModal');
+      showToast(`تم تسجيل أمر الشراء ${poId} وتحديث المخزون والحسابات`);
+      renderApp();
+    }
+
+    function submitProduct(e) {
+      e.preventDefault();
+      const name = document.getElementById('prodName').value.trim();
+      const sku = document.getElementById('prodSku').value.trim();
+      const category = document.getElementById('prodCat').value.trim();
+      const entity = document.getElementById('prodEntity').value;
+      const qty = Number(document.getElementById('prodQty').value);
+      const reorder = Number(document.getElementById('prodReorder').value);
+      const cost = Number(document.getElementById('prodCost').value);
+      const price = Number(document.getElementById('prodPrice').value);
+
+      state.inventory.unshift({
+        id: 'P' + Date.now(),
+        sku, name, category, entity, qty, reorder, cost, price
+      });
+
+      addMovement({
+        module: 'inventory',
+        deptId: 'inventory',
+        entity,
+        title: `إضافة صنف مخزني: ${name}`,
+        details: `كود ${sku} - رصيد افتتاحي ${qty} وحدة`,
+        amount: null,
+        user: 'إدارة المخازن'
+      });
+
+      saveState();
+      closeModal('productModal');
+      e.target.reset();
+      showToast('تمت إضافة الصنف إلى المخزون بنجاح');
+      renderApp();
+    }
+
+    function populateEmployeeModal() {
+      document.getElementById('empDept').innerHTML = state.departments.map(d =>
+        `<option value="${d.id}">${d.name}</option>`
+      ).join('');
+    }
+
+    function submitEmployee(e) {
+      e.preventDefault();
+      const name = document.getElementById('empName').value.trim();
+      const role = document.getElementById('empRole').value.trim();
+      const deptId = document.getElementById('empDept').value;
+      const entity = document.getElementById('empEntity').value;
+      const salary = Number(document.getElementById('empSalary').value);
+
+      state.employees.unshift({
+        id: 'E' + Date.now(),
+        name, role, deptId, entity, salary, status: 'حاضر'
+      });
+
+      addMovement({
+        module: 'hr',
+        deptId: 'hr',
+        entity,
+        title: `تعيين موظف جديد: ${name}`,
+        details: `المسمى: ${role} - الراتب: ${fmtMoney(salary)}`,
+        amount: null,
+        user: 'شؤون العاملين'
+      });
+
+      saveState();
+      closeModal('employeeModal');
+      e.target.reset();
+      showToast(`تم تعيين ${name} وإضافته لسجل شؤون العاملين`);
+      renderApp();
+    }
+
+    // ==================== STOCKTAKING LOGIC ====================
+    let tempCounts = {};
+
+    function setStocktakeTab(tab) {
+      state.stocktakeTab = tab;
+      tempCounts = {};
+      saveState();
+      renderApp();
+    }
+
+    function updateStockCountInput(pid, val) {
+      tempCounts[pid] = Number(val);
+      const prod = state.inventory.find(p => p.id === pid);
+      if (!prod) return;
+      const diff = Number(val) - prod.qty;
+      const diffEl = document.getElementById('diff_' + pid);
+      const valEl = document.getElementById('diffVal_' + pid);
+      if (diffEl) {
+        diffEl.textContent = diff > 0 ? `+${diff}` : String(diff);
+        diffEl.className = `font-bold num-ltr ${diff < 0 ? 'text-rose-600' : diff > 0 ? 'text-emerald-600' : 'text-slate-500'}`;
+      }
+      if (valEl) {
+        const moneyDiff = diff * prod.cost;
+        valEl.textContent = fmtMoney(moneyDiff);
+        valEl.className = `font-bold text-xs ${moneyDiff < 0 ? 'text-rose-600' : moneyDiff > 0 ? 'text-emerald-600' : 'text-slate-500'}`;
+      }
+    }
+
+    function commitStocktake() {
+      const items = filterByEntity(state.inventory);
+      if (items.length === 0) return;
+
+      const tabLabels = {
+        monthly: 'جرد شهري',
+        semiannual: 'جرد نصف سنوي',
+        annual: 'جرد سنوي'
+      };
+
+      let totalVarianceVal = 0;
+      let adjustedItems = 0;
+
+      items.forEach(prod => {
+        const counted = tempCounts[prod.id] !== undefined ? tempCounts[prod.id] : prod.qty;
+        const diff = counted - prod.qty;
+        if (diff !== 0) {
+          totalVarianceVal += diff * prod.cost;
+          prod.qty = counted;
+          adjustedItems++;
+        }
+      });
+
+      const stId = 'ST-' + Math.floor(1000 + Math.random() * 9000);
+      const label = `${tabLabels[state.stocktakeTab]} - ${todayDate()}`;
+      state.stocktakes.unshift({
+        id: stId,
+        date: todayDate(),
+        type: state.stocktakeTab,
+        label,
+        entity: state.selectedEntity,
+        itemsCount: items.length,
+        netVarianceValue: totalVarianceVal,
+        status: 'معتمد ومُرحّل'
+      });
+
+      if (totalVarianceVal !== 0) {
+        state.accountingEntries.unshift({
+          id: 'JE-' + Math.floor(200 + Math.random() * 800),
+          date: todayDate(),
+          desc: `تسوية فروقات ${tabLabels[state.stocktakeTab]} (${stId})`,
+          type: totalVarianceVal >= 0 ? 'إيراد' : 'مصروف',
+          entity: state.selectedEntity === 'all' ? 'main' : state.selectedEntity,
+          amount: Math.abs(totalVarianceVal),
+          source: 'الجرد'
+        });
+      }
+
+      addMovement({
+        module: 'stocktaking',
+        deptId: 'inventory',
+        entity: state.selectedEntity,
+        title: `اعتماد ${tabLabels[state.stocktakeTab]} (#${stId})`,
+        details: `تم جرد ${items.length} أصناف، وتعديل ${adjustedItems} أصناف بفارق مالي ${fmtMoney(totalVarianceVal)}`,
+        amount: totalVarianceVal !== 0 ? totalVarianceVal : null,
+        user: 'لجنة الجرد والمخازن'
+      });
+
+      tempCounts = {};
+      saveState();
+      showToast(`تم اعتماد ${tabLabels[state.stocktakeTab]} وتحديث أرصدة المخزون والحسابات`);
+      renderApp();
+    }
+
+    // ==================== OWNER MESSAGES LOGIC ====================
+    function submitOwnerMessage(e) {
+      e.preventDefault();
+      const title = document.getElementById('msgTitle').value.trim();
+      const body = document.getElementById('msgBody').value.trim();
+      const audience = document.getElementById('msgAudience').value;
+      const priority = document.getElementById('msgPriority').value;
+      const entity = document.getElementById('msgEntity').value;
+
+      const msgId = 'MSG-' + Date.now();
+      state.ownerMessages.unshift({
+        id: msgId,
+        date: nowStamp(),
+        title,
+        body,
+        audience,
+        priority,
+        entity,
+        reads: 1
+      });
+
+      const audLabel = audience === 'employees' ? 'للموظفين' : audience === 'suppliers' ? 'للموردين' : 'للموظفين والموردين';
+      addMovement({
+        module: 'messages',
+        deptId: 'exec',
+        entity,
+        title: `رسالة جديدة من صاحب الشركة (${audLabel})`,
+        details: title,
+        amount: null,
+        user: 'صاحب الشركة'
+      });
+
+      saveState();
+      e.target.reset();
+      showToast(`تم نشر رسالة صاحب الشركة ${audLabel} بنجاح`);
+      renderApp();
+    }
+
+    function setMessagePortalRole(role) {
+      state.messagePortalRole = role;
+      saveState();
+      renderApp();
+    }
+
+    function acknowledgeMessage(id) {
+      const m = state.ownerMessages.find(x => x.id === id);
+      if (m) {
+        m.reads += 1;
+        saveState();
+        showToast('تم تسجيل اطلاعك على رسالة صاحب الشركة');
+        renderApp();
+      }
+    }
+
+    // ==================== DEPARTMENTS LOGIC ====================
+    function selectDepartment(deptId) {
+      state.selectedDeptId = deptId;
+      saveState();
+      renderApp();
+    }
+
+    function toggleDeptTask(deptId, taskId) {
+      const dept = state.departments.find(d => d.id === deptId);
+      if (!dept) return;
+      const task = dept.tasks.find(t => t.id === taskId);
+      if (task) {
+        task.done = !task.done;
+        saveState();
+        renderApp();
+      }
+    }
+
+    function addDeptTask(e, deptId) {
+      e.preventDefault();
+      const input = document.getElementById('newDeptTaskInput');
+      const text = input.value.trim();
+      if (!text) return;
+      const dept = state.departments.find(d => d.id === deptId);
+      if (!dept) return;
+
+      dept.tasks.unshift({ id: 'T-' + Date.now(), text, done: false });
+      addMovement({
+        module: 'departments',
+        deptId: dept.id,
+        entity: state.selectedEntity,
+        title: `مهمة جديدة في ${dept.name}`,
+        details: text,
+        amount: null,
+        user: dept.manager
+      });
+      saveState();
+      showToast('تمت إضافة المهمة للقسم');
+      renderApp();
+    }
+
+    // ==================== HR & ACCOUNTING LOGIC ====================
+    function toggleEmployeeStatus(empId) {
+      const emp = state.employees.find(e => e.id === empId);
+      if (!emp) return;
+      const cycle = ['حاضر', 'إجازة', 'مهمة خارجية'];
+      const next = cycle[(cycle.indexOf(emp.status) + 1) % cycle.length];
+      emp.status = next;
+      saveState();
+      renderApp();
+    }
+
+    function runPayroll() {
+      const emps = filterByEntity(state.employees);
+      const totalPayroll = emps.reduce((sum, e) => sum + e.salary, 0);
+      if (totalPayroll === 0) return;
+
+      const entity = state.selectedEntity === 'all' ? 'main' : state.selectedEntity;
+      state.accountingEntries.unshift({
+        id: 'JE-PAY-' + Math.floor(100 + Math.random() * 900),
+        date: todayDate(),
+        desc: `صرف رواتب شؤون العاملين (${emps.length} موظف)`,
+        type: 'مصروف',
+        entity,
+        amount: totalPayroll,
+        source: 'شؤون العاملين'
+      });
+
+      addMovement({
+        module: 'hr',
+        deptId: 'hr',
+        entity: state.selectedEntity,
+        title: `صرف مسير الرواتب الشهري`,
+        details: `تم صرف رواتب ${emps.length} موظفين وترحيل القيد إلى الحسابات العامة`,
+        amount: -totalPayroll,
+        user: 'شؤون العاملين والحسابات'
+      });
+
+      saveState();
+      showToast(`تم اعتماد وصرف رواتب بمبلغ ${fmtMoney(totalPayroll)} وترحيلها للحسابات`);
+      renderApp();
+    }
+
+    function addManualAccountingEntry(e) {
+      e.preventDefault();
+      const desc = document.getElementById('accDesc').value.trim();
+      const type = document.getElementById('accType').value;
+      const entity = document.getElementById('accEntity').value;
+      const amount = Number(document.getElementById('accAmount').value);
+
+      state.accountingEntries.unshift({
+        id: 'JE-' + Math.floor(300 + Math.random() * 700),
+        date: todayDate(),
+        desc,
+        type,
+        entity,
+        amount,
+        source: 'قيد يدوي'
+      });
+
+      addMovement({
+        module: 'accounting',
+        deptId: 'accounting',
+        entity,
+        title: `قيد محاسبي يدوي (${type})`,
+        details: desc,
+        amount: type === 'إيراد' ? amount : -amount,
+        user: 'الإدارة المالية'
+      });
+
+      saveState();
+      e.target.reset();
+      showToast('تم تسجيل القيد المحاسبي بنجاح');
+      renderApp();
+    }
+
+    // ==================== CHARTS ====================
+    function destroyCharts() {
+      Object.values(chartInstances).forEach(c => {
+        if (c && typeof c.destroy === 'function') c.destroy();
+      });
+      chartInstances = {};
+    }
+
+    function initDashboardCharts() {
+      const ctx1 = document.getElementById('financeChart');
+      const ctx2 = document.getElementById('moduleChart');
+      if (!ctx1 || !ctx2 || typeof Chart === 'undefined') return;
+
+      const entries = filterByEntity(state.accountingEntries);
+      const totalRev = entries.filter(e => e.type === 'إيراد').reduce((s, e) => s + e.amount, 0);
+      const totalExp = entries.filter(e => e.type === 'مصروف').reduce((s, e) => s + e.amount, 0);
+
+      chartInstances.finance = new Chart(ctx1, {
+        type: 'bar',
+        data: {
+          labels: ['الإيرادات والمبيعات', 'المصروفات والمشتريات', 'صافي التدفق'],
+          datasets: [{
+            label: 'القيمة (ج.م)',
+            data: [totalRev, totalExp, Math.max(0, totalRev - totalExp)],
+            backgroundColor: ['#10b981', '#3b82f6', '#f59e0b'],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+
+      const movs = filterByEntity(state.movements);
+      const counts = {
+        'المبيعات': movs.filter(m => m.module === 'sales').length,
+        'المشتريات': movs.filter(m => m.module === 'purchases').length,
+        'المخزون والجرد': movs.filter(m => m.module === 'inventory' || m.module === 'stocktaking').length,
+        'الحسابات والرواتب': movs.filter(m => m.module === 'accounting' || m.module === 'hr').length,
+        'رسائل المالك والأقسام': movs.filter(m => m.module === 'messages' || m.module === 'departments').length
+      };
+
+      chartInstances.modules = new Chart(ctx2, {
+        type: 'doughnut',
+        data: {
+          labels: Object.keys(counts),
+          datasets: [{
+            data: Object.values(counts),
+            backgroundColor: ['#10b981', '#3b82f6', '#6366f1', '#14b8a6', '#f59e0b'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { font: { family: 'Cairo', size: 11 } } }
+          }
+        }
+      });
+    }
+
+    // ==================== VIEWS RENDERERS ====================
+    function renderDashboard() {
+      const inv = filterByEntity(state.inventory);
+      const entries = filterByEntity(state.accountingEntries);
+      const movs = filterByEntity(state.movements);
+
+      const totalSales = entries.filter(e => e.type === 'إيراد').reduce((s, e) => s + e.amount, 0);
+      const totalExp = entries.filter(e => e.type === 'مصروف').reduce((s, e) => s + e.amount, 0);
+      const invValue = inv.reduce((s, p) => s + (p.qty * p.cost), 0);
+      const lowStock = inv.filter(p => p.qty <= p.reorder).length;
+
+      const filteredMovs = movs.filter(m => {
+        const matchMod = state.movementFilter === 'all' || m.module === state.movementFilter;
+        const q = state.movementSearch.trim().toLowerCase();
+        const matchQ = !q || m.title.toLowerCase().includes(q) || m.details.toLowerCase().includes(q) || m.user.toLowerCase().includes(q);
+        return matchMod && matchQ;
+      });
+
+      const modBadges = {
+        sales: { label: 'مبيعات', cls: 'bg-emerald-100 text-emerald-800' },
+        purchases: { label: 'مشتريات', cls: 'bg-blue-100 text-blue-800' },
+        inventory: { label: 'مخزون', cls: 'bg-indigo-100 text-indigo-800' },
+        stocktaking: { label: 'جرد', cls: 'bg-purple-100 text-purple-800' },
+        accounting: { label: 'حسابات', cls: 'bg-teal-100 text-teal-800' },
+        hr: { label: 'شؤون عاملين', cls: 'bg-rose-100 text-rose-800' },
+        messages: { label: 'رسالة المالك', cls: 'bg-amber-100 text-amber-800' },
+        departments: { label: 'الأقسام', cls: 'bg-slate-200 text-slate-800' }
+      };
+
+      return `
+        <!-- KPI Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-500">إجمالي الإيرادات والمبيعات</span>
+              <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="trending-up" class="w-4 h-4"></i></div>
+            </div>
+            <div class="mt-3 text-2xl font-extrabold text-slate-900">${fmtMoney(totalSales)}</div>
+            <div class="mt-1 text-xs text-emerald-600 font-semibold">${ENTITIES[state.selectedEntity].name}</div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-500">المشتريات والمصروفات</span>
+              <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><i data-lucide="shopping-bag" class="w-4 h-4"></i></div>
+            </div>
+            <div class="mt-3 text-2xl font-extrabold text-slate-900">${fmtMoney(totalExp)}</div>
+            <div class="mt-1 text-xs text-slate-500 font-semibold">شاملة المشتريات والرواتب</div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-500">قيمة المخزون الحالي</span>
+              <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i data-lucide="boxes" class="w-4 h-4"></i></div>
+            </div>
+            <div class="mt-3 text-2xl font-extrabold text-slate-900">${fmtMoney(invValue)}</div>
+            <div class="mt-1 text-xs ${lowStock > 0 ? 'text-rose-600' : 'text-emerald-600'} font-semibold">${lowStock > 0 ? `${lowStock} أصناف تحت حد الطلب` : 'جميع الأصناف متوفرة'}</div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-500">صافي الموقف المالي</span>
+              <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="wallet" class="w-4 h-4"></i></div>
+            </div>
+            <div class="mt-3 text-2xl font-extrabold ${totalSales - totalExp >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${fmtMoney(totalSales - totalExp)}</div>
+            <div class="mt-1 text-xs text-slate-500 font-semibold">${ENTITIES[state.selectedEntity].share}</div>
+          </div>
+        </div>
+
+        <!-- Latest Owner Message Banner -->
+        ${state.ownerMessages[0] ? `
+        <div class="bg-gradient-to-l from-amber-50 to-white border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+              <i data-lucide="megaphone" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-[11px] font-bold bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full">آخر رسالة من صاحب الشركة</span>
+                <span class="text-xs text-slate-500">${state.ownerMessages[0].date}</span>
+              </div>
+              <h4 class="font-extrabold text-slate-900 text-sm mt-1">${state.ownerMessages[0].title}</h4>
+              <p class="text-xs text-slate-600 mt-0.5 line-clamp-2">${state.ownerMessages[0].body}</p>
+            </div>
+          </div>
+          <button onclick="navigateTo('owner_messages')" class="shrink-0 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition">فتح مركز الرسائل</button>
+        </div>` : ''}
+
+        <!-- Charts Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="lg:col-span-2 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-extrabold text-slate-900 text-sm">التدفق المالي الموحد (إيرادات vs مصروفات)</h3>
+              <span class="text-xs text-slate-500 font-semibold">تحديث لحظي</span>
+            </div>
+            <div class="relative h-64">
+              <canvas id="financeChart"></canvas>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-extrabold text-slate-900 text-sm">توزيع الحركات حسب الإدارة</h3>
+              <span class="text-xs text-emerald-600 font-bold">${movs.length} حركة</span>
+            </div>
+            <div class="relative h-64">
+              <canvas id="moduleChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Live Movement Log -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <h3 class="font-extrabold text-slate-900 flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 live-dot"></span>
+                السجل التفاعلي الموحد لكل حركة في الشركة
+              </h3>
+              <p class="text-xs text-slate-500 mt-0.5">أي حركة بيع، شراء، جرد، رواتب، أو رسالة من المالك تظهر هنا فوراً</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="text" value="${state.movementSearch}" oninput="state.movementSearch=this.value; renderApp();" placeholder="بحث في الحركات..." class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+              <select onchange="state.movementFilter=this.value; renderApp();" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700">
+                <option value="all" ${state.movementFilter==='all'?'selected':''}>كل الإدارات</option>
+                <option value="sales" ${state.movementFilter==='sales'?'selected':''}>المبيعات</option>
+                <option value="purchases" ${state.movementFilter==='purchases'?'selected':''}>المشتريات</option>
+                <option value="inventory" ${state.movementFilter==='inventory'?'selected':''}>المخزون</option>
+                <option value="stocktaking" ${state.movementFilter==='stocktaking'?'selected':''}>الجرد</option>
+                <option value="accounting" ${state.movementFilter==='accounting'?'selected':''}>الحسابات</option>
+                <option value="hr" ${state.movementFilter==='hr'?'selected':''}>شؤون العاملين</option>
+                <option value="messages" ${state.movementFilter==='messages'?'selected':''}>رسائل المالك</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="divide-y divide-slate-100 max-h-[420px] overflow-y-auto custom-scroll">
+            ${filteredMovs.length === 0 ? `<div class="p-8 text-center text-sm text-slate-500">لا توجد حركات مطابقة للبحث الحالي.</div>` : filteredMovs.map(m => {
+              const badge = modBadges[m.module] || { label: m.module, cls: 'bg-slate-100 text-slate-700' };
+              return `
+                <div class="p-4 hover:bg-slate-50 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div class="flex items-start gap-3">
+                    <span class="px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 ${badge.cls}">${badge.label}</span>
+                    <div>
+                      <div class="font-bold text-sm text-slate-900">${m.title}</div>
+                      <div class="text-xs text-slate-600 mt-0.5">${m.details}</div>
+                      <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-400 mt-1">
+                        <span><i data-lucide="clock" class="w-3 h-3 inline"></i> ${m.time}</span>
+                        <span><i data-lucide="user" class="w-3 h-3 inline"></i> ${m.user}</span>
+                        <span><i data-lucide="building" class="w-3 h-3 inline"></i> ${ENTITIES[m.entity]?.name || 'المجموعة'}</span>
+                      </div>
+                    </div>
+                  </div>
+                  ${m.amount !== null ? `
+                    <div class="text-sm font-extrabold shrink-0 ${m.amount >= 0 ? 'text-emerald-600' : 'text-rose-600'}">
+                      ${m.amount >= 0 ? '+' : ''}${fmtMoney(m.amount)}
+                    </div>
+                  ` : `<span class="text-xs font-semibold text-slate-400 shrink-0">حركة إدارية</span>`}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOwnerMessages() {
+      const role = state.messagePortalRole;
+      const visibleMsgs = state.ownerMessages.filter(m => {
+        if (role === 'owner') return true;
+        if (role === 'employee') return m.audience === 'employees' || m.audience === 'all';
+        if (role === 'supplier') return m.audience === 'suppliers' || m.audience === 'all';
+        return true;
+      });
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Compose Form (Owner) -->
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 h-fit">
+            <div class="flex items-center gap-3 mb-4 pb-3 border-b border-slate-100">
+              <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                <i data-lucide="pen-tool" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="font-extrabold text-slate-900">كتابة رسالة من صاحب الشركة</h3>
+                <p class="text-xs text-slate-500">تظهر فوراً في لوحة الموظفين أو الموردين حسب اختيارك</p>
+              </div>
+            </div>
+
+            <form onsubmit="submitOwnerMessage(event)" class="space-y-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">عنوان الرسالة / التوجيه</label>
+                <input id="msgTitle" type="text" required placeholder="مثال: تعليمات خطة التوريد لشهر يناير" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">الفئة المستهدفة</label>
+                  <select id="msgAudience" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                    <option value="all">الموظفين والموردين معاً</option>
+                    <option value="employees">الموظفين فقط</option>
+                    <option value="suppliers">الموردين فقط</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">الأولوية</label>
+                  <select id="msgPriority" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                    <option value="توجيه إداري">توجيه إداري</option>
+                    <option value="عاجل">عاجل</option>
+                    <option value="تعميم">تعميم</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">الكيان / الشراكة المعنية</label>
+                <select id="msgEntity" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                  <option value="all">جميع كيانات المجموعة</option>
+                  <option value="main">الشركة الأم - النيل للتجارة</option>
+                  <option value="delta">شراكة الدلتا الصناعية</option>
+                  <option value="port">شراكة الميناء الذكي</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">نص الرسالة</label>
+                <textarea id="msgBody" rows="4" required placeholder="اكتب توجيهاتك أو رسالتك للموظفين والموردين هنا..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none"></textarea>
+              </div>
+
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm shadow transition flex items-center justify-center gap-2">
+                <i data-lucide="send" class="w-4 h-4"></i>
+                <span>نشر الرسالة على البرنامج</span>
+              </button>
+            </form>
+          </div>
+
+          <!-- Portal Preview & Feed -->
+          <div class="lg:col-span-7 space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="font-extrabold text-slate-900 text-sm">معاينة عرض الرسائل حسب الحساب</h3>
+                <p class="text-xs text-slate-500">جرّب التبديل لترى ما يظهر للموظفين وما يظهر للموردين</p>
+              </div>
+              <div class="flex bg-slate-100 p-1 rounded-xl gap-1">
+                <button onclick="setMessagePortalRole('owner')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${role==='owner'?'bg-white text-slate-900 shadow-sm':'text-slate-600'}">عرض المالك (الكل)</button>
+                <button onclick="setMessagePortalRole('employee')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${role==='employee'?'bg-emerald-600 text-white shadow-sm':'text-slate-600'}">بوابة الموظف</button>
+                <button onclick="setMessagePortalRole('supplier')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${role==='supplier'?'bg-blue-600 text-white shadow-sm':'text-slate-600'}">بوابة المورد</button>
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              ${visibleMsgs.map(m => {
+                const audText = m.audience === 'employees' ? 'للموظفين' : m.audience === 'suppliers' ? 'للموردين' : 'للموظفين والموردين';
+                const audCls = m.audience === 'employees' ? 'bg-emerald-100 text-emerald-800' : m.audience === 'suppliers' ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800';
+                const priCls = m.priority === 'عاجل' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800';
+                return `
+                  <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${priCls}">${m.priority}</span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${audCls}">${audText}</span>
+                        <span class="text-[11px] text-slate-400 font-semibold">${ENTITIES[m.entity]?.name || 'المجموعة'}</span>
+                      </div>
+                      <span class="text-xs text-slate-400">${m.date}</span>
+                    </div>
+                    <h4 class="font-extrabold text-slate-900 text-base">${m.title}</h4>
+                    <p class="text-sm text-slate-600 mt-2 leading-relaxed">${m.body}</p>
+                    <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                      <span class="text-slate-500 font-semibold"><i data-lucide="eye" class="w-3.5 h-3.5 inline"></i> عدد المشاهدات والتأكيدات: ${m.reads}</span>
+                      <button onclick="acknowledgeMessage('${m.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 font-bold text-slate-700 transition">تأكيد الاستلام والاطلاع</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDepartments() {
+      const activeDept = state.departments.find(d => d.id === state.selectedDeptId) || state.departments[0];
+      const deptEmployees = state.employees.filter(e => e.deptId === activeDept.id);
+      const deptMovements = state.movements.filter(m => m.deptId === activeDept.id);
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Departments List -->
+          <div class="lg:col-span-4 space-y-2.5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4">
+              <h3 class="font-extrabold text-slate-900 text-sm mb-1">إدارات وأقسام الشركة</h3>
+              <p class="text-xs text-slate-500 mb-3">اختر أي قسم لفتح مساحته الخاصة ومهامه وفريقه</p>
+              <div class="space-y-2">
+                ${state.departments.map(d => {
+                  const isSel = d.id === activeDept.id;
+                  const empCount = state.employees.filter(e => e.deptId === d.id).length;
+                  return `
+                    <button onclick="selectDepartment('${d.id}')" class="w-full text-right p-3.5 rounded-xl border transition flex items-center justify-between ${isSel ? 'bg-emerald-50 border-emerald-500 shadow-sm' : 'bg-slate-50/70 border-slate-200 hover:bg-slate-100'}">
+                      <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-lg ${isSel ? 'bg-emerald-600 text-white' : 'bg-white text-slate-700 border border-slate-200'} flex items-center justify-center">
+                          <i data-lucide="${d.icon}" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                          <div class="font-bold text-sm text-slate-900">${d.name}</div>
+                          <div class="text-[11px] text-slate-500">المدير: ${d.manager}</div>
+                        </div>
+                      </div>
+                      <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">${empCount}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- Dedicated Department Workspace -->
+          <div class="lg:col-span-8 space-y-5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+              <div class="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-100">
+                <div class="flex items-center gap-3">
+                  <div class="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow">
+                    <i data-lucide="${activeDept.icon}" class="w-6 h-6"></i>
+                  </div>
+                  <div>
+                    <h3 class="text-lg font-extrabold text-slate-900">${activeDept.name}</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">${activeDept.desc}</p>
+                  </div>
+                </div>
+                <div class="text-left">
+                  <div class="text-[11px] text-slate-500 font-semibold">الميزانية التشغيلية</div>
+                  <div class="text-lg font-extrabold text-emerald-700">${fmtMoney(activeDept.budget)}</div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mt-5">
+                <!-- Department Tasks -->
+                <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
+                  <h4 class="font-extrabold text-slate-900 text-sm mb-3 flex items-center gap-2">
+                    <i data-lucide="check-square" class="w-4 h-4 text-emerald-600"></i>
+                    مهام القسم الخاصة
+                  </h4>
+                  <form onsubmit="addDeptTask(event, '${activeDept.id}')" class="flex gap-2 mb-3">
+                    <input id="newDeptTaskInput" type="text" placeholder="أضف مهمة جديدة للقسم..." class="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                    <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700">إضافة</button>
+                  </form>
+                  <div class="space-y-2">
+                    ${activeDept.tasks.map(t => `
+                      <label class="flex items-center gap-2.5 bg-white p-2.5 rounded-lg border border-slate-200 cursor-pointer hover:border-emerald-300">
+                        <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleDeptTask('${activeDept.id}', '${t.id}')" class="w-4 h-4 accent-emerald-600 rounded" />
+                        <span class="text-xs font-semibold ${t.done ? 'line-through text-slate-400' : 'text-slate-800'}">${t.text}</span>
+                      </label>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <!-- Department Team -->
+                <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
+                  <h4 class="font-extrabold text-slate-900 text-sm mb-3 flex items-center gap-2">
+                    <i data-lucide="users" class="w-4 h-4 text-blue-600"></i>
+                    فريق عمل القسم (${deptEmployees.length})
+                  </h4>
+                  <div class="space-y-2">
+                    ${deptEmployees.length === 0 ? `<p class="text-xs text-slate-500">لا يوجد موظفون مسجلون حالياً.</p>` : deptEmployees.map(e => `
+                      <div class="bg-white p-2.5 rounded-lg border border-slate-200 flex items-center justify-between">
+                        <div>
+                          <div class="font-bold text-xs text-slate-900">${e.name}</div>
+                          <div class="text-[11px] text-slate-500">${e.role}</div>
+                        </div>
+                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${e.status==='حاضر'?'bg-emerald-100 text-emerald-700':'bg-amber-100 text-amber-700'}">${e.status}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Department Movements -->
+              <div class="mt-5">
+                <h4 class="font-extrabold text-slate-900 text-sm mb-2">حركات القسم المسجلة (${deptMovements.length})</h4>
+                <div class="border border-slate-200 rounded-xl divide-y divide-slate-100">
+                  ${deptMovements.length === 0 ? `<div class="p-4 text-xs text-slate-500 text-center">لا توجد حركات مسجلة لهذا القسم بعد.</div>` : deptMovements.slice(0, 5).map(m => `
+                    <div class="p-3 flex items-center justify-between text-xs">
+                      <div>
+                        <span class="font-bold text-slate-900">${m.title}</span>
+                        <span class="text-slate-500 mr-2">${m.details}</span>
+                      </div>
+                      <span class="text-slate-400 shrink-0">${m.time}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderInventory() {
+      const items = filterByEntity(state.inventory).filter(p => {
+        const q = state.inventorySearch.trim().toLowerCase();
+        return !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || p.category.toLowerCase().includes(q);
+      });
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-extrabold text-slate-900">سجل المخزون والمستودعات</h3>
+              <p class="text-xs text-slate-500">تتبع فوري للأرصدة والتكلفة وحدود إعادة الطلب</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="text" value="${state.inventorySearch}" oninput="state.inventorySearch=this.value; renderApp();" placeholder="بحث بالاسم أو الكود..." class="rounded-xl border border-slate-300 px-3 py-2 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+              <button onclick="openModal('productModal')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5">
+                <i data-lucide="plus" class="w-4 h-4"></i> إضافة صنف
+              </button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-right text-sm">
+              <thead class="bg-slate-50 text-slate-600 text-xs font-bold border-b border-slate-200">
+                <tr>
+                  <th class="p-3.5">الكود</th>
+                  <th class="p-3.5">اسم الصنف</th>
+                  <th class="p-3.5">التصنيف</th>
+                  <th class="p-3.5">الكيان</th>
+                  <th class="p-3.5">الرصيد المتاح</th>
+                  <th class="p-3.5">التكلفة</th>
+                  <th class="p-3.5">سعر البيع</th>
+                  <th class="p-3.5">الحالة</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${items.map(p => {
+                  const isLow = p.qty <= p.reorder;
+                  return `
+                    <tr class="hover:bg-slate-50">
+                      <td class="p-3.5 font-mono text-xs font-bold text-slate-600">${p.sku}</td>
+                      <td class="p-3.5 font-bold text-slate-900">${p.name}</td>
+                      <td class="p-3.5 text-xs text-slate-600">${p.category}</td>
+                      <td class="p-3.5 text-xs text-slate-600">${ENTITIES[p.entity]?.name}</td>
+                      <td class="p-3.5 font-extrabold num-ltr ${isLow ? 'text-rose-600' : 'text-slate-900'}">${p.qty}</td>
+                      <td class="p-3.5 text-xs font-semibold">${fmtMoney(p.cost)}</td>
+                      <td class="p-3.5 text-xs font-bold text-emerald-700">${fmtMoney(p.price)}</td>
+                      <td class="p-3.5">
+                        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${p.qty === 0 ? 'bg-rose-100 text-rose-700' : isLow ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'}">
+                          ${p.qty === 0 ? 'نفذ' : isLow ? 'تحت حد الطلب' : 'متوفر'}
+                        </span>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSales() {
+      const salesList = filterByEntity(state.sales);
+      const total = salesList.reduce((s, x) => s + x.total, 0);
+
+      return `
+        <div class="space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-extrabold text-slate-900">إدارة المبيعات والفواتير</h3>
+              <p class="text-xs text-slate-500">إجمالي الفواتير المعروضة: <strong class="text-emerald-700">${fmtMoney(total)}</strong></p>
+            </div>
+            <button onclick="openModal('saleModal')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-4 h-4"></i> فاتورة مبيعات جديدة
+            </button>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+            <div class="overflow-x-auto">
+              <table class="w-full text-right text-sm">
+                <thead class="bg-slate-50 text-slate-600 text-xs font-bold border-b border-slate-200">
+                  <tr>
+                    <th class="p-3.5">رقم الفاتورة</th>
+                    <th class="p-3.5">التاريخ</th>
+                    <th class="p-3.5">العميل</th>
+                    <th class="p-3.5">الكيان / الشراكة</th>
+                    <th class="p-3.5">الصنف</th>
+                    <th class="p-3.5">الكمية</th>
+                    <th class="p-3.5">الإجمالي</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${salesList.map(s => `
+                    <tr class="hover:bg-slate-50">
+                      <td class="p-3.5 font-mono text-xs font-bold text-emerald-700">${s.id}</td>
+                      <td class="p-3.5 text-xs text-slate-500">${s.date}</td>
+                      <td class="p-3.5 font-bold text-slate-900">${s.customer}</td>
+                      <td class="p-3.5 text-xs text-slate-600">${ENTITIES[s.entity]?.name}</td>
+                      <td class="p-3.5 text-xs font-semibold">${s.productName}</td>
+                      <td class="p-3.5 font-bold num-ltr">${s.qty}</td>
+                      <td class="p-3.5 font-extrabold text-emerald-700">${fmtMoney(s.total)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPurchases() {
+      const poList = filterByEntity(state.purchases);
+
+      return `
+        <div class="space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-extrabold text-slate-900">المشتريات وحسابات الموردين</h3>
+              <p class="text-xs text-slate-500">كل أمر شراء يزيد رصيد المخزون ويقيد مستحقات المورد في الحسابات</p>
+            </div>
+            <button onclick="openModal('purchaseModal')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-4 h-4"></i> أمر شراء جديد
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            ${state.suppliers.map(sup => `
+              <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                <div class="font-extrabold text-slate-900 text-sm">${sup.name}</div>
+                <div class="text-xs text-slate-500 mt-0.5">${sup.category} • ${sup.phone}</div>
+                <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                  <span class="text-slate-500 font-semibold">إجمالي التعاملات:</span>
+                  <span class="font-extrabold text-blue-700">${fmtMoney(sup.balance)}</span>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+            <div class="overflow-x-auto">
+              <table class="w-full text-right text-sm">
+                <thead class="bg-slate-50 text-slate-600 text-xs font-bold border-b border-slate-200">
+                  <tr>
+                    <th class="p-3.5">رقم الأمر</th>
+                    <th class="p-3.5">التاريخ</th>
+                    <th class="p-3.5">المورد</th>
+                    <th class="p-3.5">الكيان</th>
+                    <th class="p-3.5">الصنف</th>
+                    <th class="p-3.5">الكمية</th>
+                    <th class="p-3.5">التكلفة</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${poList.map(p => `
+                    <tr class="hover:bg-slate-50">
+                      <td class="p-3.5 font-mono text-xs font-bold text-blue-700">${p.id}</td>
+                      <td class="p-3.5 text-xs text-slate-500">${p.date}</td>
+                      <td class="p-3.5 font-bold text-slate-900">${p.supplierName}</td>
+                      <td class="p-3.5 text-xs text-slate-600">${ENTITIES[p.entity]?.name}</td>
+                      <td class="p-3.5 text-xs font-semibold">${p.productName}</td>
+                      <td class="p-3.5 font-bold num-ltr">${p.qty}</td>
+                      <td class="p-3.5 font-extrabold text-blue-700">${fmtMoney(p.total)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStocktaking() {
+      const tab = state.stocktakeTab;
+      const items = filterByEntity(state.inventory);
+      const tabInfo = {
+        monthly: { title: 'الجرد الشهري السريع', desc: 'مطابقة دورية للأرصدة الشهرية واكتشاف العجز أو الزيادة مبكراً.' },
+        semiannual: { title: 'الجرد نصف السنوي الشامل', desc: 'مراجعة شاملة للأصناف والتكاليف لكل شراكة كل 6 أشهر.' },
+        annual: { title: 'الجرد السنوي الختامي', desc: 'الجرد النهائي لإقفال الميزانية السنوية وتحديد صافي أرباح الشركاء.' }
+      }[tab];
+
+      return `
+        <div class="space-y-5">
+          <!-- Tabs -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-2">
+              <button onclick="setStocktakeTab('monthly')" class="px-4 py-2 rounded-xl text-xs font-bold transition ${tab==='monthly'?'bg-purple-600 text-white shadow':'bg-slate-100 text-slate-700 hover:bg-slate-200'}">جرد شهري</button>
+              <button onclick="setStocktakeTab('semiannual')" class="px-4 py-2 rounded-xl text-xs font-bold transition ${tab==='semiannual'?'bg-purple-600 text-white shadow':'bg-slate-100 text-slate-700 hover:bg-slate-200'}">جرد نصف سنوي</button>
+              <button onclick="setStocktakeTab('annual')" class="px-4 py-2 rounded-xl text-xs font-bold transition ${tab==='annual'?'bg-purple-600 text-white shadow':'bg-slate-100 text-slate-700 hover:bg-slate-200'}">جرد سنوي</button>
+            </div>
+            <button onclick="commitStocktake()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow flex items-center gap-2">
+              <i data-lucide="check-circle" class="w-4 h-4"></i>
+              <span>اعتماد وترحيل الجرد للحسابات</span>
+            </button>
+          </div>
+
+          <!-- Active Audit Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-5 border-b border-slate-100 bg-purple-50/40">
+              <h3 class="font-extrabold text-slate-900">${tabInfo.title}</h3>
+              <p class="text-xs text-slate-600 mt-0.5">${tabInfo.desc} أدخل الكمية الفعلية وسيحسب النظام الفارق تلقائياً.</p>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-right text-sm">
+                <thead class="bg-slate-50 text-slate-600 text-xs font-bold border-b border-slate-200">
+                  <tr>
+                    <th class="p-3.5">الصنف</th>
+                    <th class="p-3.5">الكيان</th>
+                    <th class="p-3.5">الرصيد الدفتري</th>
+                    <th class="p-3.5">الكمية الفعلية (الجرد)</th>
+                    <th class="p-3.5">الفرق (عجز/زيادة)</th>
+                    <th class="p-3.5">القيمة المالية للفرق</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${items.map(p => {
+                    const counted = tempCounts[p.id] !== undefined ? tempCounts[p.id] : p.qty;
+                    const diff = counted - p.qty;
+                    return `
+                      <tr>
+                        <td class="p-3.5 font-bold text-slate-900">${p.name} <span class="text-xs text-slate-400 font-mono">(${p.sku})</span></td>
+                        <td class="p-3.5 text-xs text-slate-600">${ENTITIES[p.entity]?.name}</td>
+                        <td class="p-3.5 font-bold num-ltr">${p.qty}</td>
+                        <td class="p-3.5">
+                          <input type="number" min="0" value="${counted}" oninput="updateStockCountInput('${p.id}', this.value)" class="w-24 rounded-lg border border-slate-300 px-2.5 py-1 text-sm font-bold text-center focus:ring-2 focus:ring-purple-500 focus:outline-none" />
+                        </td>
+                        <td class="p-3.5"><span id="diff_${p.id}" class="font-bold num-ltr ${diff<0?'text-rose-600':diff>0?'text-emerald-600':'text-slate-500'}">${diff > 0 ? '+'+diff : diff}</span></td>
+                        <td class="p-3.5"><span id="diffVal_${p.id}" class="font-bold text-xs text-slate-600">${fmtMoney(diff * p.cost)}</span></td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Past Audits -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5">
+            <h4 class="font-extrabold text-slate-900 text-sm mb-3">سجل عمليات الجرد المعتمدة</h4>
+            <div class="space-y-2">
+              ${state.stocktakes.map(st => `
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <span class="font-bold text-slate-900">${st.label}</span>
+                    <span class="text-slate-500 mr-2">(${st.itemsCount} أصناف)</span>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <span class="font-bold ${st.netVarianceValue < 0 ? 'text-rose-600' : 'text-emerald-600'}">صافي الفارق: ${fmtMoney(st.netVarianceValue)}</span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">${st.status}</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAccounting() {
+      const entries = filterByEntity(state.accountingEntries);
+      const rev = entries.filter(e => e.type === 'إيراد').reduce((s, e) => s + e.amount, 0);
+      const exp = entries.filter(e => e.type === 'مصروف').reduce((s, e) => s + e.amount, 0);
+      const net = rev - exp;
+
+      // Partnership profit split
+      const calcNet = (entKey) => {
+        const list = state.accountingEntries.filter(e => e.entity === entKey);
+        return list.filter(e => e.type === 'إيراد').reduce((s, e) => s + e.amount, 0) - list.filter(e => e.type === 'مصروف').reduce((s, e) => s + e.amount, 0);
+      };
+      const deltaNet = calcNet('delta');
+      const portNet = calcNet('port');
+
+      return `
+        <div class="space-y-6">
+          <!-- Strategic Partnership Profit Sharing -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <div class="flex items-center justify-between mb-2">
+                <h4 class="font-extrabold text-slate-900 text-sm">تسوية شراكة الدلتا الصناعية (60% / 40%)</h4>
+                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800">شراكة نشطة</span>
+              </div>
+              <div class="text-xs text-slate-500 mb-3">صافي نتيجة الشراكة: <strong class="text-slate-900">${fmtMoney(deltaNet)}</strong></div>
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                  <div class="text-slate-500">حصة الشركة الأم (60%)</div>
+                  <div class="font-extrabold text-emerald-700 text-sm mt-1">${fmtMoney(deltaNet * 0.6)}</div>
+                </div>
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                  <div class="text-slate-500">حصة شريك الدلتا (40%)</div>
+                  <div class="font-extrabold text-blue-700 text-sm mt-1">${fmtMoney(deltaNet * 0.4)}</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+              <div class="flex items-center justify-between mb-2">
+                <h4 class="font-extrabold text-slate-900 text-sm">تسوية شراكة الميناء الذكي (50% / 50%)</h4>
+                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800">شراكة نشطة</span>
+              </div>
+              <div class="text-xs text-slate-500 mb-3">صافي نتيجة الشراكة: <strong class="text-slate-900">${fmtMoney(portNet)}</strong></div>
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                  <div class="text-slate-500">حصة الشركة الأم (50%)</div>
+                  <div class="font-extrabold text-emerald-700 text-sm mt-1">${fmtMoney(portNet * 0.5)}</div>
+                </div>
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+                  <div class="text-slate-500">حصة شريك الميناء (50%)</div>
+                  <div class="font-extrabold text-blue-700 text-sm mt-1">${fmtMoney(portNet * 0.5)}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Manual Entry Form -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5">
+            <h4 class="font-extrabold text-slate-900 text-sm mb-3">إضافة قيد محاسبي يدوي</h4>
+            <form onsubmit="addManualAccountingEntry(event)" class="grid grid-cols-1 sm:grid-cols-5 gap-3">
+              <input id="accDesc" type="text" required placeholder="بيان القيد (مثال: إيجار مستودع)" class="sm:col-span-2 rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+              <select id="accType" class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold">
+                <option value="مصروف">مصروف</option>
+                <option value="إيراد">إيراد</option>
+              </select>
+              <select id="accEntity" class="rounded-xl border border-slate-300 px-3 py-2 text-xs">
+                <option value="main">الشركة الأم</option>
+                <option value="delta">شراكة الدلتا</option>
+                <option value="port">شراكة الميناء</option>
+              </select>
+              <div class="flex gap-2">
+                <input id="accAmount" type="number" min="1" required placeholder="المبلغ" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" />
+                <button type="submit" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shrink-0">ترحيل</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Journal Table -->
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+            <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <h4 class="font-extrabold text-slate-900 text-sm">دفتر القيود المحاسبية المربوطة</h4>
+              <div class="flex gap-4 text-xs font-bold">
+                <span class="text-emerald-700">الإيرادات: ${fmtMoney(rev)}</span>
+                <span class="text-rose-600">المصروفات: ${fmtMoney(exp)}</span>
+                <span class="text-slate-900">الصافي: ${fmtMoney(net)}</span>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-right text-sm">
+                <thead class="bg-slate-50 text-slate-600 text-xs font-bold border-b border-slate-200">
+                  <tr>
+                    <th class="p-3.5">رقم القيد</th>
+                    <th class="p-3.5">التاريخ</th>
+                    <th class="p-3.5">البيان</th>
+                    <th class="p-3.5">المصدر</th>
+                    <th class="p-3.5">الكيان</th>
+                    <th class="p-3.5">النوع</th>
+                    <th class="p-3.5">المبلغ</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${entries.map(e => `
+                    <tr class="hover:bg-slate-50">
+                      <td class="p-3.5 font-mono text-xs font-bold text-slate-600">${e.id}</td>
+                      <td class="p-3.5 text-xs text-slate-500">${e.date}</td>
+                      <td class="p-3.5 font-bold text-slate-900 text-xs">${e.desc}</td>
+                      <td class="p-3.5 text-xs text-slate-600">${e.source}</td>
+                      <td class="p-3.5 text-xs text-slate-600">${ENTITIES[e.entity]?.name}</td>
+                      <td class="p-3.5">
+                        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${e.type==='إيراد'?'bg-emerald-100 text-emerald-700':'bg-rose-100 text-rose-700'}">${e.type}</span>
+                      </td>
+                      <td class="p-3.5 font-extrabold ${e.type==='إيراد'?'text-emerald-700':'text-rose-600'}">${fmtMoney(e.amount)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHR() {
+      const emps = filterByEntity(state.employees);
+      const totalPayroll = emps.reduce((s, e) => s + e.salary, 0);
+
+      return `
+        <div class="space-y-5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-extrabold text-slate-900">شؤون العاملين والرواتب</h3>
+              <p class="text-xs text-slate-500">إجمالي مسير الرواتب الشهري: <strong class="text-slate-900">${fmtMoney(totalPayroll)}</strong> (${emps.length} موظف)</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="openModal('employeeModal')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold flex items-center gap-1.5">
+                <i data-lucide="user-plus" class="w-4 h-4"></i> تعيين موظف
+              </button>
+              <button onclick="runPayroll()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow">
+                <i data-lucide="banknote" class="w-4 h-4"></i> صرف الرواتب وترحيلها للحسابات
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+            <div class="overflow-x-auto">
+              <table class="w-full text-right text-sm">
+                <thead class="bg-slate-50 text-slate-600 text-xs font-bold border-b border-slate-200">
+                  <tr>
+                    <th class="p-3.5">الموظف</th>
+                    <th class="p-3.5">المسمى الوظيفي</th>
+                    <th class="p-3.5">القسم</th>
+                    <th class="p-3.5">الكيان</th>
+                    <th class="p-3.5">الراتب الشهري</th>
+                    <th class="p-3.5">الحالة (اضغط للتغيير)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${emps.map(e => {
+                    const dept = state.departments.find(d => d.id === e.deptId);
+                    const statusCls = e.status === 'حاضر' ? 'bg-emerald-100 text-emerald-700' : e.status === 'إجازة' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-700';
+                    return `
+                      <tr class="hover:bg-slate-50">
+                        <td class="p-3.5 font-bold text-slate-900">${e.name}</td>
+                        <td class="p-3.5 text-xs text-slate-600">${e.role}</td>
+                        <td class="p-3.5 text-xs font-semibold text-slate-700">${dept ? dept.name : e.deptId}</td>
+                        <td class="p-3.5 text-xs text-slate-600">${ENTITIES[e.entity]?.name}</td>
+                        <td class="p-3.5 font-extrabold text-slate-900">${fmtMoney(e.salary)}</td>
+                        <td class="p-3.5">
+                          <button onclick="toggleEmployeeStatus('${e.id}')" class="px-3 py-1 rounded-full text-xs font-bold transition ${statusCls}">${e.status}</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ==================== MAIN RENDERER ====================
+    const VIEW_META = {
+      dashboard: { title: 'لوحة الحركات التفاعلية', sub: 'متابعة حية لكل حركة مالية ومخزنية وإدارية عبر المجموعة' },
+      owner_messages: { title: 'رسائل وتوجيهات صاحب الشركة', sub: 'نشر رسائل مباشرة للموظفين والموردين مع معاينة البوابات' },
+      departments: { title: 'قسم الأقسام والإدارات', sub: 'مساحة عمل مستقلة لكل إدارة ومهامها وفريقها' },
+      inventory: { title: 'إدارة المخزون والمستودعات', sub: 'أرصدة لحظية مربوطة بالمبيعات والمشتريات والجرد' },
+      sales: { title: 'المبيعات والفواتير', sub: 'إصدار الفواتير والخصم التلقائي من المخزون' },
+      purchases: { title: 'المشتريات والموردين', sub: 'توريد البضائع ومتابعة أرصدة الموردين' },
+      stocktaking: { title: 'منظومة الجرد (شهري / نصف سنوي / سنوي)', sub: 'مطابقة الكميات الفعلية وتسوية الفروقات مالياً' },
+      accounting: { title: 'الحسابات وتسوية الشراكات الاستراتيجية', sub: 'دفتر القيود الموحد وتوزيع حصص الشركاء' },
+      hr: { title: 'شؤون العاملين والرواتب', sub: 'إدارة الموظفين والحضور وصرف الرواتب للحسابات' }
+    };
+
+    function renderApp() {
+      destroyCharts();
+
+      // Update sidebar active state
+      document.querySelectorAll('#mainNav .sidebar-item').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.view === state.currentView);
+      });
+
+      // Update header meta
+      const meta = VIEW_META[state.currentView] || VIEW_META.dashboard;
+      document.getElementById('pageTitle').textContent = meta.title;
+      document.getElementById('pageSubtitle').textContent = meta.sub;
+      document.getElementById('entityFilter').value = state.selectedEntity;
+      document.getElementById('navMovementsCount').textContent = state.movements.length;
+      document.getElementById('navMsgCount').textContent = state.ownerMessages.length;
+
+      // Render view
+      const container = document.getElementById('appContainer');
+      if (state.currentView === 'dashboard') container.innerHTML = renderDashboard();
+      else if (state.currentView === 'owner_messages') container.innerHTML = renderOwnerMessages();
+      else if (state.currentView === 'departments') container.innerHTML = renderDepartments();
+      else if (state.currentView === 'inventory') container.innerHTML = renderInventory();
+      else if (state.currentView === 'sales') container.innerHTML = renderSales();
+      else if (state.currentView === 'purchases') container.innerHTML = renderPurchases();
+      else if (state.currentView === 'stocktaking') container.innerHTML = renderStocktaking();
+      else if (state.currentView === 'accounting') container.innerHTML = renderAccounting();
+      else if (state.currentView === 'hr') container.innerHTML = renderHR();
+
+      if (window.lucide) lucide.createIcons();
+      if (state.currentView === 'dashboard') {
+        initDashboardCharts();
+      }
+    }
+
+    // Bind Sidebar Navigation
+    document.querySelectorAll('#mainNav .sidebar-item').forEach(btn => {
+      btn.addEventListener('click', () => navigateTo(btn.dataset.view));
+    });
+
+    // ==================== PRODUCTION UTILITIES (BACKUP, CSV, PARTNERS, SERVER SYNC) ====================
+    function exportBackupJSON() {
+      const dataStr = JSON.stringify(state, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `nawah_erp_backup_${todayDate()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('تم تحميل النسخة الاحتياطية الكاملة للنظام (JSON)');
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed.inventory || !parsed.movements) {
+            showToast('ملف النسخة الاحتياطية غير صالح', 'error');
+            return;
+          }
+          state = parsed;
+          saveState();
+          showToast('تم استيراد قاعدة بيانات الشركة بنجاح');
+          renderApp();
+        } catch (err) {
+          showToast('تعذر قراءة الملف المرفق', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function exportCurrentViewCSV() {
+      let rows = [];
+      let filename = `nawah_export_${state.currentView}_${todayDate()}.csv`;
+      if (state.currentView === 'inventory' || state.currentView === 'stocktaking') {
+        rows = [['الكود', 'الصنف', 'التصنيف', 'الكيان', 'الكمية', 'التكلفة', 'سعر البيع']];
+        filterByEntity(state.inventory).forEach(p => rows.push([p.sku, p.name, p.category, ENTITIES[p.entity]?.name || p.entity, p.qty, p.cost, p.price]));
+      } else if (state.currentView === 'sales') {
+        rows = [['رقم الفاتورة', 'التاريخ', 'العميل', 'الكيان', 'الصنف', 'الكمية', 'الإجمالي']];
+        filterByEntity(state.sales).forEach(x => rows.push([x.id, x.date, x.customer, ENTITIES[x.entity]?.name || x.entity, x.productName, x.qty, x.total]));
+      } else if (state.currentView === 'accounting') {
+        rows = [['رقم القيد', 'التاريخ', 'البيان', 'المصدر', 'الكيان', 'النوع', 'المبلغ']];
+        filterByEntity(state.accountingEntries).forEach(x => rows.push([x.id, x.date, x.desc, x.source, ENTITIES[x.entity]?.name || x.entity, x.type, x.amount]));
+      } else if (state.currentView === 'hr') {
+        rows = [['الاسم', 'المسمى الوظيفي', 'القسم', 'الراتب', 'الحالة']];
+        filterByEntity(state.employees).forEach(x => rows.push([x.name, x.role, x.deptId, x.salary, x.status]));
+      } else {
+        rows = [['الكود', 'الوقت', 'الإدارة', 'العنوان', 'التفاصيل', 'المبلغ', 'المسؤول']];
+        filterByEntity(state.movements).forEach(x => rows.push([x.id, x.time, x.module, x.title, x.details, x.amount ?? '', x.user]));
+      }
+      const csvContent = '\uFEFF' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('تم تصدير البيانات إلى ملف Excel (CSV) بنجاح');
+    }
+
+    function submitNewSupplier(e) {
+      e.preventDefault();
+      const name = document.getElementById('newSupName').value.trim();
+      const phone = document.getElementById('newSupPhone').value.trim();
+      const category = document.getElementById('newSupCat').value.trim();
+      state.suppliers.unshift({ id: 'S' + Date.now(), name, phone, category, balance: 0 });
+      addMovement({ module: 'purchases', deptId: 'purchases', entity: state.selectedEntity, title: `تسجيل مورد جديد: ${name}`, details: `${category} - ${phone}`, amount: null, user: 'إدارة المشتريات' });
+      saveState();
+      closeModal('partnerModal');
+      e.target.reset();
+      showToast(`تمت إضافة المورد ${name} بنجاح`);
+      renderApp();
+    }
+
+    function submitNewPartnership(e) {
+      e.preventDefault();
+      const name = document.getElementById('newPartName').value.trim();
+      const share = document.getElementById('newPartShare').value.trim();
+      const key = 'p_' + Date.now();
+      ENTITIES[key] = { name, share };
+      ['entityFilter', 'saleEntity', 'purchaseEntity', 'prodEntity', 'empEntity', 'msgEntity'].forEach(selId => {
+        const sel = document.getElementById(selId);
+        if (sel) {
+          const opt = document.createElement('option');
+          opt.value = key;
+          opt.textContent = `${name} (${share})`;
+          sel.appendChild(opt);
+        }
+      });
+      addMovement({ module: 'departments', deptId: 'exec', entity: key, title: `تأسيس شراكة استراتيجية: ${name}`, details: `نسبة الشراكة: ${share}`, amount: null, user: 'الإدارة العليا' });
+      saveState();
+      closeModal('partnerModal');
+      e.target.reset();
+      showToast(`تمت إضافة الشراكة الاستراتيجية "${name}" للنظام`);
+      renderApp();
+    }
+
+    // Optional Backend Sync when deployed via the included Node.js + SQLite server
+    const isSelfHosted = window.location.protocol.startsWith('http') && !window.location.hostname.includes('googleusercontent') && window.location.hostname !== '';
+    async function syncStateToServer() {
+      if (!isSelfHosted) return;
+      try {
+        await fetch('/api/state', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(state)
+        });
+      } catch (e) { /* offline / standalone mode */ }
+    }
+
+    const _origSaveState = saveState;
+    saveState = function() {
+      _origSaveState();
+      syncStateToServer();
+    };
+
+    async function loadFromServer() {
+      if (!isSelfHosted) return;
+      try {
+        const res = await fetch('/api/state');
+        const data = await res.json();
+        if (data && !data.empty && data.inventory) {
+          state = { ...state, ...data };
+          renderApp();
+        } else if (data && data.empty) {
+          syncStateToServer();
+        }
+      } catch (e) {}
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderApp();
+      loadFromServer();
+      if (isSelfHosted) {
+        setInterval(loadFromServer, 6000);
+      }
+    });
+  </script>
+</body>
+</html>
